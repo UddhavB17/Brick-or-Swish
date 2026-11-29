@@ -1,0 +1,172 @@
+{
+  "verdict": "SHIP",
+  "headline": "Ship near_miss. Every check that could block it passed.",
+  "experiment": {
+    "id": 412,
+    "name": "Near-miss feedback vs plain miss",
+    "flag": "miss_feedback",
+    "environment": "Production"
+  },
+  "claim": "near_miss vs control on second_round_started: +34.2% lift, 99.9% chance to beat control",
+  "reasons": [
+    "Rule 2: ship near_miss (99.9% chance to beat control, guardrail not credibly worse)."
+  ],
+  "checks": {
+    "preregistration": "PASS",
+    "srm": "PASS",
+    "one_sided": "PASS",
+    "dual_exposure": "PASS",
+    "conversion_wiring": "PASS",
+    "audit": "PASS",
+    "sample_size": "PASS",
+    "interval": "PASS",
+    "guardrail": "PASS",
+    "novelty": "PASS",
+    "stopping_rule": "PASS"
+  },
+  "details": [
+    {
+      "id": "preregistration",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Pre-registration",
+      "summary": "Hypothesis, metrics and split were fixed before launch and match the experiment.",
+      "evidence": [
+        "HYPOTHESIS.md (sha256 e0a42d6a6739)",
+        "Registered 2026-11-26, launch 2026-11-26 09:30 UTC",
+        "Primary metric matches: second_round_started"
+      ]
+    },
+    {
+      "id": "srm",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Traffic split (SRM)",
+      "summary": "Exposures follow the configured control 50% / near_miss 50% split (p = 0.194).",
+      "evidence": [
+        "Chi-squared 1.7, p = 0.194 (invalid below p < 0.001)",
+        "Flagsmith reported no SRM p-value: it tests the environment default split, which is 0% per variation when the experiment sets the split, so its dashboard would not have warned.",
+        "Configured: control 50% / near_miss 50% (experiment rollout, 100% of identities enrolled)",
+        "Observed: control 471 (52.2%), near_miss 432 (47.8%)"
+      ]
+    },
+    {
+      "id": "one_sided",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Exposures in every arm",
+      "summary": "Every arm received exposures, all the way to the latest data.",
+      "evidence": [
+        "Exposed identities: control 471, near_miss 432",
+        "Since 2026-11-27 05:30 UTC: control +153, near_miss +141"
+      ]
+    },
+    {
+      "id": "dual_exposure",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Users in both variants",
+      "summary": "No identity was exposed to more than one variant.",
+      "evidence": [
+        "0 of 903 identities (0.0%) were exposed to more than one variant; Flagsmith quarantines them from results"
+      ]
+    },
+    {
+      "id": "conversion_wiring",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Conversion tracking",
+      "summary": "Conversions keep arriving in step with new exposures.",
+      "evidence": [
+        "second_round_started: 236 conversions per 609 exposures before 2026-11-27 05:30 UTC (38.8%); since then +112 per +294 (about 114 expected)",
+        "quit_within_10s: 144 conversions per 609 exposures before 2026-11-27 05:30 UTC (23.6%); since then +56 per +294 (about 70 expected)"
+      ]
+    },
+    {
+      "id": "audit",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Edits after launch",
+      "summary": "Nothing touched miss_feedback, the experiment or its metrics after launch.",
+      "evidence": [
+        "2 audit entries in the project since launch at 2026-11-26 09:30 UTC"
+      ]
+    },
+    {
+      "id": "sample_size",
+      "status": "PASS",
+      "kind": "readiness",
+      "title": "Sample size and runtime",
+      "summary": "Both conditions met: at least 375 per arm and 30 h of runtime.",
+      "evidence": [
+        "Per arm: control 471/375, near_miss 432/375; runtime 30.0 h of 24 h (results as of 2026-11-27 15:30 UTC)",
+        "Hard stop 2026-11-29 06:30 UTC"
+      ]
+    },
+    {
+      "id": "interval",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Credible interval vs zero",
+      "summary": "The whole 95% interval for near_miss is on the winning side of zero.",
+      "evidence": [
+        "near_miss vs control on second_round_started: +34.2% (95% interval +11.9% to +56.5%), chance to beat control 99.9%",
+        "Recomputed from Flagsmith's raw per-variant sums: matches"
+      ]
+    },
+    {
+      "id": "guardrail",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Guardrail (quit_within_10s)",
+      "summary": "The guardrail is not credibly worse: quit_within_10s -27.3% (95% interval -45.6% to -9.1%).",
+      "evidence": [
+        "quit_within_10s: -27.3% (95% interval -45.6% to -9.1%); chance it got worse 0.2%"
+      ]
+    },
+    {
+      "id": "novelty",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Early vs late (novelty)",
+      "summary": "The effect holds: +40.4% early, +27.4% late.",
+      "evidence": [
+        "first half: control 80/245 (32.7%), near_miss 105/229 (45.9%)",
+        "second half: control 76/226 (33.6%), near_miss 87/203 (42.9%)",
+        "Lift +40.4% before 2026-11-27 00:30 UTC, +27.4% after (from running totals; conversions are bucketed by first conversion)"
+      ]
+    },
+    {
+      "id": "stopping_rule",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Stopping rule",
+      "summary": "Rule 2: ship near_miss (99.9% chance to beat control, guardrail not credibly worse).",
+      "evidence": [
+        "Chance near_miss beats control: 99.9% (ship at >= 95%, keep control at <= 5%)"
+      ]
+    }
+  ],
+  "plan": {
+    "decision": "variant",
+    "environment": "Production",
+    "production": true,
+    "flag": "miss_feedback",
+    "variant": "near_miss",
+    "request": "POST api/v1/environments/bos7fYq2LkPz9mWcR4tXvH/experiments/412/complete/",
+    "body": {
+      "rollout_decision": "variant",
+      "rollout_variant": 77815
+    },
+    "before": "experiment 'Near-miss feedback vs plain miss' running; 100% of identities split control 50%, near_miss 50%",
+    "after": "experiment completed; 'miss_feedback' serves 'near_miss' to 100% of Production (environment default), experiment rollout removed"
+  },
+  "approval": {
+    "outcome": "awaiting-approval",
+    "confirm_phrase": "ship near_miss to 100% in Production"
+  },
+  "explanation": {
+    "source": "template; set an LLM API key for a model-written explanation",
+    "text": "Ship near_miss. It beats control on second_round_started by +34.2% (95% interval +11.9% to +56.5%, 99.9% chance to win), which meets the pre-registered rule with the planned sample and runtime. The guardrail is not credibly worse: quit_within_10s -27.3% (95% interval -45.6% to -9.1%). The split is clean, nobody saw both variants and nothing was edited after launch. Approving ends the experiment and 'miss_feedback' serves 'near_miss' to 100% of Production (environment default), experiment rollout removed."
+  }
+}

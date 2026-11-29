@@ -954,10 +954,106 @@ button {
   color: var(--gold);
 }
 
+/* ------------------------------------------------------------------ Play | Third Umpire switch */
+
+.nav-pill {
+  display: inline-flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 5, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 43, 214, 0.12), 0 0 22px rgba(255, 43, 214, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: color 0.2s, background-color 0.2s, box-shadow 0.25s var(--ease-out);
+}
+
+.nav-item svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-item:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.nav-item:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.nav-item.active {
+  color: #06121a;
+  background: linear-gradient(120deg, var(--cyan), var(--green));
+  box-shadow: 0 0 16px rgba(61, 252, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.nav-item.active[href='/umpire'] {
+  color: #1a0414;
+  background: linear-gradient(120deg, var(--magenta), var(--orange));
+  box-shadow: 0 0 16px rgba(255, 43, 214, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.game-nav {
+  position: absolute;
+  top: calc(var(--safe-top) + 14px);
+  left: 14px;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.35s var(--ease-out), transform 0.45s var(--ease-out), visibility 0s linear 0.35s;
+}
+
+.ui .game-nav:not(.visible) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.game-nav.visible {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+
+@media (max-width: 359px) {
+  .game-nav .nav-item {
+    padding: 0 11px 0 9px;
+    font-size: 12px;
+  }
+}
+
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .hud {
     left: 28px;
     right: 28px;
+    top: 22px;
+  }
+  .game-nav {
+    left: 28px;
     top: 22px;
   }
   .pip {

@@ -1,6 +1,7 @@
 import type { RoundSummary, ShotRecord } from '../game/game';
 import type { ExperimentClient } from '../flagsmith/client';
 import type { MissFeedbackVariant } from '../flagsmith/flags';
+import { navPill } from '../nav';
 import { rankFor } from './rank';
 
 const ICON_SOUND_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
@@ -23,6 +24,7 @@ export class Ui {
   readonly stage: HTMLDivElement;
   readonly canvas: HTMLCanvasElement;
   private hud: HTMLElement;
+  private nav: HTMLElement;
   private pips: HTMLElement;
   private score: HTMLElement;
   private fire: HTMLElement;
@@ -46,6 +48,7 @@ export class Ui {
             <div class="score-box"><div class="score-label">SCORE</div><div class="score">0</div></div>
             <div class="hud-right"></div>
           </header>
+          ${navPill('play', 'game-nav visible')}
           <div class="hud-buttons interactive" style="position:absolute;top:calc(var(--safe-top) + 14px);right:14px;display:flex;gap:8px">
             <button class="icon-btn xray-btn" aria-label="Flag X-Ray" title="Flag X-Ray (X)" hidden>${ICON_XRAY}</button>
             <button class="icon-btn mute-btn" aria-label="Toggle sound">${muted ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
@@ -96,6 +99,7 @@ export class Ui {
     this.stage = $(root, '.stage');
     this.canvas = $(root, 'canvas');
     this.hud = $(root, '.hud');
+    this.nav = $(root, '.game-nav');
     this.pips = $(root, '.pips');
     this.score = $(root, '.score');
     this.fire = $(root, '.fire-chip');
@@ -130,12 +134,14 @@ export class Ui {
       chip.textContent = `BEST ${best}/15`;
     }
     this.title.classList.add('visible');
+    this.nav.classList.add('visible');
   }
 
   startRound(shots: number): void {
     this.title.classList.remove('visible');
     this.results.classList.remove('visible');
     this.share.classList.remove('visible');
+    this.nav.classList.remove('visible');
     this.hud.classList.add('visible');
     this.pips.innerHTML = Array.from({ length: shots }, (_, i) => `<div class="pip${i === 0 ? ' current' : ''}"></div>`).join('');
     this.setScore(0, false);
@@ -218,6 +224,7 @@ export class Ui {
 
   showResults(summary: RoundSummary, best: number, newBest: boolean): void {
     this.hud.classList.remove('visible');
+    this.nav.classList.add('visible');
     this.hint('none');
     this.clearCallout();
     $(this.results, '.kicker').textContent = `ROUND ${summary.round} · FINAL`;
