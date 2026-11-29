@@ -48,6 +48,29 @@ def test_healthy_fixture_with_phrase_is_simulated(capsys):
     assert json.loads(out)["approval"]["outcome"] == "simulated"
 
 
+def test_close_control_waits_for_the_human_phrase(capsys, monkeypatch):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    code, out, _ = run(capsys, "review", "--fixture", "bad-peeking", "--json", "--no-report", "--close-control")
+    assert code == 4
+    data = json.loads(out)
+    assert data["verdict"] == "DON'T SHIP" and data["plan"]["decision"] == "control"
+    assert data["approval"] == {"outcome": "awaiting-approval",
+                                "confirm_phrase": "keep control for miss_feedback in Production"}
+
+
+def test_close_control_terminal_shows_the_control_plan(capsys):
+    code, out, _ = run(capsys, "review", "--fixture", "bad-peeking", "--no-report", "--close-control", "--dry-run")
+    assert code == 0
+    assert "HUMAN APPROVAL REQUIRED" in out and "keep serving control" in out and "Dry run" in out
+
+
+def test_json_verbose_adds_every_check(capsys):
+    code, out, _ = run(capsys, "review", "--fixture", "healthy", "--json", "--no-report", "--no-gate", "-v")
+    data = json.loads(out)
+    assert code == 0 and len(data["details"]) == len(data["checks"]) == 11
+    assert {"id", "status", "kind", "title", "summary", "evidence"} <= set(data["details"][0])
+
+
 def test_keep_running_exits_3(capsys):
     code, out, _ = run(capsys, "review", "--fixture", "keep-running", "--json", "--no-report")
     assert code == 3

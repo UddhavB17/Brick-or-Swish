@@ -1,0 +1,167 @@
+{
+  "verdict": "DON'T SHIP",
+  "headline": "Refused. The result can't be trusted, whatever its 99.8% chance to win says.",
+  "experiment": {
+    "id": 412,
+    "name": "Near-miss feedback vs plain miss",
+    "flag": "miss_feedback",
+    "environment": "Production"
+  },
+  "claim": "near_miss vs control on second_round_started: +56.5% lift, 99.8% chance to beat control",
+  "reasons": [
+    "Sample ratio mismatch: control 208 (37.8%), near_miss 342 (62.2%) against control 50% / near_miss 50% (p = 1.1e-08). Assignment or exposure logging is broken, so the result is invalid.",
+    "37 identities (6.3%) saw both variants. Assignment changed under people, usually because the split or rollout was edited mid-test.",
+    "4 edit(s) to miss_feedback, the experiment or its metrics after launch. Pre-registration rule 7 forbids mid-test edits: end it and start a new one.",
+    "Too early to decide (smallest arm has 208 of 375 identities, 9.2 of 24 hours). Reading the result now is peeking.",
+    "Novelty effect: +120.6% lift early, +0.0% late. The win is wearing off.",
+    "Rule 1: no decision before the sample size and runtime are reached, even at 99.8%."
+  ],
+  "checks": {
+    "preregistration": "PASS",
+    "srm": "FAIL",
+    "one_sided": "PASS",
+    "dual_exposure": "FAIL",
+    "conversion_wiring": "PASS",
+    "audit": "FAIL",
+    "sample_size": "FAIL",
+    "interval": "PASS",
+    "guardrail": "PASS",
+    "novelty": "FAIL",
+    "stopping_rule": "FAIL"
+  },
+  "details": [
+    {
+      "id": "preregistration",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Pre-registration",
+      "summary": "Hypothesis, metrics and split were fixed before launch and match the experiment.",
+      "evidence": [
+        "HYPOTHESIS.md (sha256 e0a42d6a6739)",
+        "Registered 2026-11-26, launch 2026-11-26 09:30 UTC",
+        "Primary metric matches: second_round_started"
+      ]
+    },
+    {
+      "id": "srm",
+      "status": "FAIL",
+      "kind": "validity",
+      "title": "Traffic split (SRM)",
+      "summary": "Sample ratio mismatch: control 208 (37.8%), near_miss 342 (62.2%) against control 50% / near_miss 50% (p = 1.1e-08). Assignment or exposure logging is broken, so the result is invalid.",
+      "evidence": [
+        "Chi-squared 32.6, p = 1.1e-08 (invalid below p < 0.001)",
+        "Flagsmith reported no SRM p-value: it tests the environment default split, which is 0% per variation when the experiment sets the split, so its dashboard would not have warned.",
+        "Configured: control 50% / near_miss 50% (experiment rollout, 100% of identities enrolled)",
+        "Observed: control 208 (37.8%), near_miss 342 (62.2%)"
+      ]
+    },
+    {
+      "id": "one_sided",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Exposures in every arm",
+      "summary": "Every arm received exposures, all the way to the latest data.",
+      "evidence": [
+        "Exposed identities: control 208, near_miss 342",
+        "Since 2026-11-26 15:40 UTC: control +72, near_miss +91"
+      ]
+    },
+    {
+      "id": "dual_exposure",
+      "status": "FAIL",
+      "kind": "validity",
+      "title": "Users in both variants",
+      "summary": "37 identities (6.3%) saw both variants. Assignment changed under people, usually because the split or rollout was edited mid-test.",
+      "evidence": [
+        "37 of 587 identities (6.3%) were exposed to more than one variant; Flagsmith quarantines them from results"
+      ]
+    },
+    {
+      "id": "conversion_wiring",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Conversion tracking",
+      "summary": "Conversions keep arriving in step with new exposures.",
+      "evidence": [
+        "second_round_started: 156 conversions per 387 exposures before 2026-11-26 15:40 UTC (40.3%); since then +62 per +163 (about 66 expected)",
+        "quit_within_10s: 91 conversions per 387 exposures before 2026-11-26 15:40 UTC (23.5%); since then +33 per +163 (about 38 expected)"
+      ]
+    },
+    {
+      "id": "audit",
+      "status": "FAIL",
+      "kind": "validity",
+      "title": "Edits after launch",
+      "summary": "4 edit(s) to miss_feedback, the experiment or its metrics after launch. Pre-registration rule 7 forbids mid-test edits: end it and start a new one.",
+      "evidence": [
+        "FAIL 2026-11-26 11:38 UTC (2.1 h in) by sam@brickorswish.dev: Experiment 'Near-miss feedback vs plain miss' updated for environment Production",
+        "FAIL 2026-11-26 11:40 UTC (2.2 h in) by sam@brickorswish.dev: Experiment 'Near-miss feedback vs plain miss' rollout set to 100.0% of all identities",
+        "FAIL 2026-11-26 15:05 UTC (5.6 h in) by sam@brickorswish.dev: Experiment 'Near-miss feedback vs plain miss' rollout set to 100.0% of all identities",
+        "FAIL 2026-11-26 16:20 UTC (6.8 h in) by sam@brickorswish.dev: Metric 'Second round started' updated",
+        "5 audit entries in the project since launch at 2026-11-26 09:30 UTC"
+      ]
+    },
+    {
+      "id": "sample_size",
+      "status": "FAIL",
+      "kind": "readiness",
+      "title": "Sample size and runtime",
+      "summary": "Too early to decide (smallest arm has 208 of 375 identities, 9.2 of 24 hours). Reading the result now is peeking.",
+      "evidence": [
+        "Per arm: control 208/375, near_miss 342/375; runtime 9.2 h of 24 h (results as of 2026-11-26 18:45 UTC)",
+        "Hard stop 2026-11-29 06:30 UTC"
+      ]
+    },
+    {
+      "id": "interval",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Credible interval vs zero",
+      "summary": "The whole 95% interval for near_miss is on the winning side of zero.",
+      "evidence": [
+        "near_miss vs control on second_round_started: +56.5% (95% interval +18.8% to +94.2%), chance to beat control 99.8%",
+        "Recomputed from Flagsmith's raw per-variant sums: matches"
+      ]
+    },
+    {
+      "id": "guardrail",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Guardrail (quit_within_10s)",
+      "summary": "The guardrail is not credibly worse: quit_within_10s +6.8% (95% interval -27.8% to +41.3%).",
+      "evidence": [
+        "quit_within_10s: +6.8% (95% interval -27.8% to +41.3%); chance it got worse 65.0%"
+      ]
+    },
+    {
+      "id": "novelty",
+      "status": "FAIL",
+      "kind": "decision",
+      "title": "Early vs late (novelty)",
+      "summary": "Novelty effect: +120.6% lift early, +0.0% late. The win is wearing off.",
+      "evidence": [
+        "first half: control 26/109 (23.9%), near_miss 110/209 (52.6%)",
+        "second half: control 35/99 (35.4%), near_miss 47/133 (35.3%)",
+        "Lift +120.6% before 2026-11-26 14:07 UTC, +0.0% after (from running totals; conversions are bucketed by first conversion)"
+      ]
+    },
+    {
+      "id": "stopping_rule",
+      "status": "FAIL",
+      "kind": "decision",
+      "title": "Stopping rule",
+      "summary": "Rule 1: no decision before the sample size and runtime are reached, even at 99.8%.",
+      "evidence": [
+        "Chance near_miss beats control: 99.8% (ship at >= 95%, keep control at <= 5%)"
+      ]
+    }
+  ],
+  "approval": {
+    "outcome": "refused",
+    "detail": "Nothing to approve. No change was made in Flagsmith."
+  },
+  "explanation": {
+    "source": "template; set an LLM API key for a model-written explanation",
+    "text": "Don't ship near_miss. The 99.8% chance to beat control comes from data that fails 3 validity checks: Sample ratio mismatch: control 208 (37.8%), near_miss 342 (62.2%) against control 50% / near_miss 50% (p = 1.1e-08); 37 identities (6.3%) saw both variants; 4 edit(s) to miss_feedback, the experiment or its metrics after launch. It was also read too early: smallest arm has 208 of 375 identities, 9.2 of 24 hours. End this experiment, fix the cause and start a fresh one under the same pre-registration."
+  }
+}

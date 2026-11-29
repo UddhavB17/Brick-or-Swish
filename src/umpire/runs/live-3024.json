@@ -1,0 +1,124 @@
+{
+  "verdict": "DON'T SHIP",
+  "headline": "Refused. The test ran out of time before it had enough data.",
+  "experiment": {
+    "id": 3024,
+    "name": "Near-miss feedback vs plain miss",
+    "flag": "miss_feedback",
+    "environment": "Development"
+  },
+  "claim": "near_miss vs control on second_round_started: +53.2% lift, 99.5% chance to beat control",
+  "reasons": [
+    "Underpowered at the hard stop (smallest arm has 199 of 375 identities, 0.0 of 24 hours): rule 5 says nothing ships."
+  ],
+  "checks": {
+    "preregistration": "PASS",
+    "srm": "PASS",
+    "one_sided": "PASS",
+    "dual_exposure": "PASS",
+    "conversion_wiring": "PASS",
+    "audit": "PASS",
+    "sample_size": "FAIL",
+    "interval": "PASS",
+    "guardrail": "PASS",
+    "novelty": "WARN",
+    "stopping_rule": "FAIL"
+  },
+  "details": [
+    {
+      "id": "preregistration",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Pre-registration",
+      "summary": "Hypothesis, metrics and split were fixed before launch and match the experiment.",
+      "evidence": ["HYPOTHESIS.md", "Primary metric matches: second_round_started"]
+    },
+    {
+      "id": "srm",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Traffic split (SRM)",
+      "summary": "Exposures follow the configured control 50% / near_miss 50% split (p = 0.920).",
+      "evidence": ["Configured: control 50% / near_miss 50%", "Observed: control 201 (50.2%), near_miss 199 (49.8%)"]
+    },
+    {
+      "id": "one_sided",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Exposures in every arm",
+      "summary": "Every arm received exposures, all the way to the latest data.",
+      "evidence": ["Exposed identities: control 201, near_miss 199"]
+    },
+    {
+      "id": "dual_exposure",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Users in both variants",
+      "summary": "No identity was exposed to more than one variant.",
+      "evidence": ["0 excluded identities in Flagsmith's exposures"]
+    },
+    {
+      "id": "conversion_wiring",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Conversion tracking",
+      "summary": "Conversions keep arriving in step with new exposures.",
+      "evidence": []
+    },
+    {
+      "id": "audit",
+      "status": "PASS",
+      "kind": "validity",
+      "title": "Edits after launch",
+      "summary": "Nothing touched miss_feedback, the experiment or its metrics after launch.",
+      "evidence": ["Read live from the Flagsmith Cloud project audit log through flagsmith api"]
+    },
+    {
+      "id": "sample_size",
+      "status": "FAIL",
+      "kind": "readiness",
+      "title": "Sample size and runtime",
+      "summary": "Underpowered at the hard stop (smallest arm has 199 of 375 identities, 0.0 of 24 hours): rule 5 says nothing ships.",
+      "evidence": ["Per arm: control 201/375, near_miss 199/375; runtime 0.0 h of 24 h", "Hard stop 2026-11-29 06:30 UTC has passed"]
+    },
+    {
+      "id": "interval",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Credible interval vs zero",
+      "summary": "The whole 95% interval for near_miss is on the winning side of zero.",
+      "evidence": ["near_miss vs control on second_round_started: +53.2% (95% interval +13.2% to +93.2%), chance to beat control 99.5%"]
+    },
+    {
+      "id": "guardrail",
+      "status": "PASS",
+      "kind": "decision",
+      "title": "Guardrail (quit_within_10s)",
+      "summary": "The guardrail is not credibly worse: quit_within_10s -45.3% (95% interval -69.2% to -21.4%).",
+      "evidence": []
+    },
+    {
+      "id": "novelty",
+      "status": "WARN",
+      "kind": "decision",
+      "title": "Early vs late (novelty)",
+      "summary": "Too few identities per half (need 30 per arm) to compare early and late.",
+      "evidence": []
+    },
+    {
+      "id": "stopping_rule",
+      "status": "FAIL",
+      "kind": "decision",
+      "title": "Stopping rule",
+      "summary": "Rule 5: the hard stop passed before the sample size was reached. Report as underpowered.",
+      "evidence": ["Chance near_miss beats control: 99.5% (ship at >= 95%, keep control at <= 5%)"]
+    }
+  ],
+  "warnings": [
+    "Early vs late (novelty): Too few identities per half (need 30 per arm) to compare early and late."
+  ],
+  "approval": {
+    "outcome": "refused",
+    "detail": "Nothing to approve. No change was made in Flagsmith."
+  }
+}

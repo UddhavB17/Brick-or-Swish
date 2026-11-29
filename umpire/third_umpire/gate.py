@@ -1,10 +1,12 @@
-"""The human approval gate between a SHIP verdict and the one write the umpire makes.
+"""The human approval gate between a verdict and the one write the umpire makes.
 
-Nothing is written unless the verdict is SHIP and a person approves the exact
-change shown. In a terminal that means typing ``y`` (and, for a production
-environment, its name). Without a terminal, for example when an agent runs the
-umpire, the caller must pass the confirmation phrase the gate printed, which
-the agent is instructed to get from the human verbatim.
+The write ends the experiment through ``complete/``: with the winning variation
+after a SHIP verdict, or back on control after a DON'T SHIP verdict when the
+caller asked for that with ``close_control``. Nothing is written unless a person
+approves the exact change shown. In a terminal that means typing ``y`` (and, for
+a production environment, its name). Without a terminal, for example when an
+agent runs the umpire, the caller must pass the confirmation phrase the gate
+printed, which the agent is instructed to get from the human verbatim.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from rich.console import Console
 from . import flagsmith as fs
 from .checks import Context
 from .report import render_plan
-from .verdict import SHIP, RolloutPlan, Verdict
+from .verdict import ROLLOUT_CONTROL, SHIP, RolloutPlan, Verdict, control_plan
 
 REFUSED = "refused"
 DRY_RUN = "dry-run"
@@ -61,18 +63,26 @@ def run(
     backend: Any,
     console: Console,
     *,
+    close_control: bool = False,
     dry_run: bool = False,
     approve: str | None = None,
     interactive: bool | None = None,
     ask: Callable[[str], str] | None = None,
     show: bool = True,
 ) -> dict[str, Any]:
-    if verdict.call != SHIP or verdict.plan is None:
+    plan = verdict.plan if verdict.call == SHIP else None
+    if close_control:
+        plan, refusal = control_plan(verdict, ctx)
+        if plan is None:
+            if show:
+                console.print(f"[bold]Not closing on control:[/] {refusal} No change was made in Flagsmith.")
+            return {"outcome": REFUSED, "detail": refusal}
+        verdict.plan = plan
+    if plan is None:
         return {"outcome": REFUSED, "detail": "Nothing to approve. No change was made in Flagsmith."}
-    plan = verdict.plan
     command = cli_command(backend, plan)
     if show:
-        render_plan(console, verdict, command)
+        render_plan(console, plan, command)
     info: dict[str, Any] = {"environment": plan.environment_name, "change": f"POST {plan.path}",
                             "body": plan.body}
 
@@ -115,10 +125,11 @@ def run(
         return {"outcome": STALE, "detail": stale, **info}
     response = fs.complete(backend, plan.environment_key, plan.experiment_id, plan.body)
     fresh = fs.fetch_experiment(backend, plan.environment_key, plan.experiment_id)
+    serving = ("control keeps serving" if plan.decision == ROLLOUT_CONTROL
+               else f"variation {fresh.rollout_variant} ('{plan.variant_key}') now serves")
     console.print(
         f"[bold green3]Applied[/] ({approved_by}). Experiment {fresh.id} is [bold]{fresh.status}[/], "
-        f"rollout decision [bold]{fresh.rollout_decision}[/], variation {fresh.rollout_variant} "
-        f"('{plan.variant_key}') now serves 100% of {plan.environment_name}."
+        f"rollout decision [bold]{fresh.rollout_decision}[/], {serving} 100% of {plan.environment_name}."
     )
     return {"outcome": APPLIED, "approved_by": approved_by, "response": response,
             "status_after": fresh.status, **info}

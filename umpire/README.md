@@ -19,9 +19,11 @@ uv run --extra test pytest                           # tests
 | --- | --- |
 | `review` | Review one experiment. `--fixture NAME` or `-e KEY` (`FLAGSMITH_ENVIRONMENT`), `--experiment ID` if more than one is running, `--hypothesis PATH`, `--api-url URL` (`FLAGSMITH_API_URL`). |
 | `review --dry-run` | Show the rollout command, send nothing. |
+| `review --close-control` | After DON'T SHIP, plan ending the experiment on control (`{"rollout_decision":"control"}`) behind the same gate. |
 | `review --approve "PHRASE"` | Non-interactive approval with the phrase a human typed (for agents and CI). |
 | `review --no-gate` | Review only. |
 | `review --json` | One compact JSON line on stdout (for agents); the report goes to stderr. |
+| `review --json -v` | Same JSON plus a `details` array of every check's findings (for the Review Room paste). |
 | `review --explain auto\|template\|off` | Plain-English summary from an LLM when a key is set, else a template. |
 | `review --token-log FILE` | Token count of every CLI response and of the output. |
 | `review --svg FILE` | Save the terminal report as an SVG. |
@@ -30,7 +32,9 @@ uv run --extra test pytest                           # tests
 | `serve-fixture NAME --port 8765` | Serve a fixture as a local mock of the Flagsmith API, to run the real CLI against it. |
 | `count-tokens FILE...` | Count tokens the way `--token-log` does. |
 
-Exit codes: 0 ship (applied, simulated or dry run), 2 don't ship, 3 keep running, 4 ship awaiting approval, 1 error.
+Exit codes: 0 ship/applied (or close-control applied), 2 don't ship, 3 keep running, 4 awaiting approval, 1 error.
+Flagsmith CLI v2 needs an organisation **Master API Key** (`Organisation Settings → API Keys`) or `flagsmith login`;
+legacy personal user authtokens return 401.
 
 ## Explanations
 
@@ -60,4 +64,5 @@ names a different verdict, contradicts the call, or quotes a percentage that isn
 | `third_umpire/mockserver.py` | Local mock of the Flagsmith API for end-to-end runs of the real CLI. |
 | `third_umpire/fixtures/` | `bad-peeking`, `healthy`, `keep-running`, and the HYPOTHESIS.md they're judged against. |
 | `tools/build_fixtures.py` | Deterministic simulator that regenerates the fixtures. |
+| `tools/review_room_runs.py` | Re-records the JSON fixtures embedded in `src/umpire/runs/`. |
 | `tools/terminal_screenshots.py` | Regenerates `docs/screenshots/umpire-*.png`. |

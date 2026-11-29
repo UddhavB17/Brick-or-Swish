@@ -28,6 +28,12 @@ case-sensitive and must match exactly.
   flagsmith login                                   # opens the browser
   ```
 
+> [!WARNING]
+> **Use `flagsmith login` or a Master API Key.** For headless use (CI, agents, Third Umpire), set
+> `FLAGSMITH_API_KEY` to a **Master API Key** from **Organisation Settings › API Keys**. A legacy personal user auth
+> token (Account Settings › Keys, the `Token ...` used by older REST examples) is **not** accepted: `flagsmith api`
+> rejects it with 401 on every call. `flagsmith auth status` exits 0 once the credentials work.
+
 ## 1. Project and environments
 
 Use two environments so simulated traffic can never touch the real result:
@@ -279,12 +285,21 @@ Simulated results are a pipeline demo, not evidence about players.
 Instead of reading the dashboard and running the `complete/` command by hand, let the umpire apply the stopping rule:
 
 ```bash
-export FLAGSMITH_ENVIRONMENT=<Production client-side key>   # plus `flagsmith login` or FLAGSMITH_API_KEY
+export FLAGSMITH_ENVIRONMENT=<Production client-side key>   # plus `flagsmith login` or FLAGSMITH_API_KEY (Master API Key)
 cd umpire && uv run third-umpire review --dry-run            # verdict and the exact command, nothing sent
 uv run third-umpire review                                   # same, then asks before ending the experiment
+uv run third-umpire review --close-control                   # after DON'T SHIP: asks before ending it on control
 ```
 
 It reads the experiment, metrics, exposures, results and the project audit log through `flagsmith api`, so it needs
-the same credentials as the commands above. The audit log needs a plan that includes it; without one the edits check
+the same credentials as the commands above: `flagsmith login` or a Master API Key, never a personal user token (see
+the warning in [step 0](#0-prerequisites)). The audit log needs a plan that includes it; without one the edits check
 shows WARN. Commands and projections are listed in
 [FLAGSMITH-API.md](../skills/third-umpire/references/FLAGSMITH-API.md).
+
+The umpire has been run live against Flagsmith Cloud (experiment #3024, see the
+[README](../README.md#verified-live-on-flagsmith-cloud)): every read, including the audit log, worked through
+`flagsmith api` with a Master API Key.
+
+Adopting it in another repo: start the pre-registration from
+[HYPOTHESIS.template.md](../skills/third-umpire/references/HYPOTHESIS.template.md).

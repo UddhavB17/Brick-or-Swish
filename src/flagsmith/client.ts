@@ -128,13 +128,11 @@ export class ExperimentClient {
   /**
    * Called at the moment a miss screen renders. The first call locks the assignment
    * for the page session, so a late flag response can never flip a player mid-session.
-   * `getExperimentFlag` records the `$flag_exposure` event only for enrolled identities.
+   * `getExperimentFlag` records the `$flag_exposure` event only for enrolled identities,
+   * and only on that first call: later misses reuse the assignment and send no exposure.
    */
   resolveMissFeedback(): FeedbackAssignment {
-    if (this.assignment) {
-      if (this.assignment.source === 'flagsmith') flagsmith.getExperimentFlag(MISS_FEEDBACK_FLAG);
-      return this.assignment;
-    }
+    if (this.assignment) return this.assignment;
 
     if (config.forcedVariant) {
       this.assignment = { variant: config.forcedVariant, source: 'forced', inExperiment: false, experimentName: null };

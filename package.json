@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "simulate": "node scripts/simulate-traffic.mjs",
-    "test:e2e": "node scripts/e2e/check-wiring.mjs",
+    "test:e2e": "node scripts/e2e/check-wiring.mjs && node scripts/e2e/review-room.mjs",
     "screenshots": "node scripts/e2e/screenshots.mjs"
   },
   "dependencies": {

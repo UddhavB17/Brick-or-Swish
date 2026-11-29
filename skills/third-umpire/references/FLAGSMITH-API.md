@@ -5,7 +5,8 @@ Everything goes through the official Flagsmith CLI (v2+), `flagsmith api <path>`
 ## Auth and hosts
 
 - Interactive: `flagsmith login` stores credentials in the OS keychain.
-- Headless (CI, agents): `FLAGSMITH_API_KEY=<Master API key>` (Organisation settings, API Keys). For another host the CLI also reads a host-scoped key, for example `FLAGSMITH_API_KEY_FLAGSMITH_EXAMPLE_COM` for `flagsmith.example.com` (dots and colons become underscores).
+- Headless (CI, agents): `FLAGSMITH_API_KEY=<Master API Key>` (Organisation Settings → API Keys). For another host the CLI also reads a host-scoped key, for example `FLAGSMITH_API_KEY_FLAGSMITH_EXAMPLE_COM` for `flagsmith.example.com` (dots and colons become underscores).
+- **Not a personal user token.** The legacy personal auth token from Account Settings → Keys (sent as `Token ...`) is rejected by `flagsmith api` with 401, even though it works with the old REST examples. Use `flagsmith login` or a Master API Key.
 - Self-hosted or EU: `FLAGSMITH_API_URL=https://flagsmith.example.com` or `--api-url` (the umpire passes it through).
 - `flagsmith auth status` exits 0 only when the credentials work. `scripts/preflight` relies on that.
 
@@ -27,14 +28,18 @@ The full experiment projection is `JQ_EXPERIMENT` in `flagsmith.py`. Exposures a
 
 ## The one write
 
-After a SHIP verdict and human approval only:
+One endpoint, two bodies, both only after human approval:
 
 ```bash
+# after a SHIP verdict: the winner becomes the environment default at 100%
 echo '{"rollout_decision":"variant","rollout_variant":<multivariate option id>}' \
+  | flagsmith api api/v1/environments/<key>/experiments/<id>/complete/ -X POST --input -
+# after a DON'T SHIP verdict, with --close-control: end it and keep serving control
+echo '{"rollout_decision":"control"}' \
   | flagsmith api api/v1/environments/<key>/experiments/<id>/complete/ -X POST --input -
 ```
 
-This ends the experiment and makes the winning variation the environment default at 100% (Flagsmith removes the experiment rollout). It isn't reversible from the experiment itself: going back means changing the flag. Before sending it, the umpire re-reads the experiment and refuses if its status, split, rollout or variations moved since the review.
+Either call ends the experiment and removes its rollout. It isn't reversible from the experiment itself: going back means changing the flag. Before sending it, the umpire re-reads the experiment and refuses if its status, split, rollout or variations moved since the review.
 
 ## Quirks the checks account for
 

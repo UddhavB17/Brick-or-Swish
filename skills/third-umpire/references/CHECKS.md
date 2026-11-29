@@ -45,4 +45,6 @@ The first match wins (`umpire/third_umpire/verdict.py`):
 7. `interval` FAIL: DON'T SHIP.
 8. Otherwise SHIP, with a rollout plan for the human to approve.
 
-Exit codes: 0 ship (applied, simulated, dry run or `--no-gate`), 2 don't ship, 3 keep running, 4 ship not yet approved, 1 error.
+With `--close-control`, a DON'T SHIP verdict on a running or paused experiment gets a second kind of plan: end it with `{"rollout_decision":"control"}`, behind the same approval. SHIP and KEEP RUNNING verdicts are never closed this way.
+
+Exit codes: 0 ship (applied, simulated, dry run or `--no-gate`), 2 don't ship, 3 keep running, 4 ship not yet approved, 1 error. With `--close-control`, 0 and 4 mean the close on control was applied or awaits approval.

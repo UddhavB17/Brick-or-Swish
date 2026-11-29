@@ -76,10 +76,34 @@ const jobs = [
   ['desktop-control', 'desktop', 'control'],
 ].filter(([n]) => !only || n.startsWith(only));
 
+async function runRoom(device) {
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: device === 'mobile' ? 3 : 1 });
+  const page = await ctx.newPage();
+  await page.goto(`${game.url}/umpire#live`);
+  await page.waitForSelector('.room-title');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${OUT}/umpire-room-${device}.png` });
+  // Planted + healthy first-viewport captures for the README gallery.
+  for (const id of ['planted', 'healthy']) {
+    await page.click(`#tab-${id}`);
+    await page.waitForSelector(`.scene-${id}`);
+    await page.waitForTimeout(900);
+    await page.locator(`.scene-${id} .verdict`).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(950);
+    await page.screenshot({ path: `${OUT}/umpire-room-${device}-${id}.png` });
+  }
+  await ctx.close();
+  console.log('captured', `umpire-room-${device}`);
+}
+
 try {
   for (const [name, device, variant] of jobs) {
     await run(name, device, variant);
     console.log('captured', name);
+  }
+  if (!only || only.startsWith('umpire')) {
+    await runRoom('desktop');
+    await runRoom('mobile');
   }
 } finally {
   await browser.close();

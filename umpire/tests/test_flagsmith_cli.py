@@ -91,6 +91,20 @@ def test_approved_rollout_goes_through_the_cli(mock_api, capsys):
 
 
 @needs_cli
+def test_refused_experiment_closes_on_control_through_the_cli(mock_api, capsys):
+    url, mock = mock_api("bad-peeking")
+    code = cli.main(["review", "-e", mock.env_key, "--api-url", url, "--json", "--no-report", "--explain", "off",
+                     "--close-control", "--approve", "keep control for miss_feedback in Production"])
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and out["verdict"] == "DON'T SHIP" and out["approval"]["outcome"] == "applied"
+    assert out["plan"]["decision"] == "control" and out["plan"]["body"] == {"rollout_decision": "control"}
+    posts = [r for r in mock.requests if r[0] == "POST"]
+    assert posts == [("POST", f"/api/v1/environments/{mock.env_key}/experiments/412/complete/", 200)]
+    exp = mock.api[mock.experiment_path]
+    assert (exp["status"], exp["rollout_decision"], exp["rollout_variant"]) == ("completed", "control", None)
+
+
+@needs_cli
 def test_unapproved_rollout_sends_nothing(mock_api, capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     url, mock = mock_api("healthy")

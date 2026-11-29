@@ -56,9 +56,12 @@ async function play(name, { variant, offline = false, quitAfterFirstMiss = false
   await page.waitForTimeout(1200);
   await startRound(page, '.play-btn');
   let missText = '';
+  let misses = 0;
+  const isMiss = (error) => Math.abs(error) > 0.06;
   for (const error of [0, 0.09, -0.16, 0.01, 0.02]) {
     await shoot(page, error);
     await waitPhase(page, 'feedback');
+    if (isMiss(error)) misses += 1;
     if (error === 0.09) {
       await page.waitForTimeout(200);
       missText = (await page.textContent('.callout'))?.replace(/\s+/g, ' ').trim() ?? '';
@@ -72,6 +75,7 @@ async function play(name, { variant, offline = false, quitAfterFirstMiss = false
     await startRound(page, '.again-btn');
     await shoot(page, 0.2);
     await waitPhase(page, 'feedback');
+    misses += 1;
   }
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -82,7 +86,7 @@ async function play(name, { variant, offline = false, quitAfterFirstMiss = false
   const round = await page.evaluate(() => window.__bos.game.round);
   await ctx.close();
   const events = batches.flatMap((b) => b?.events ?? []);
-  return { identifies, events, batches, warnings, assignment, missText, round };
+  return { identifies, events, batches, warnings, assignment, missText, round, misses };
 }
 
 function check(scenario, ok, message) {
@@ -94,9 +98,11 @@ function checkEnrolled(name, variant, r, { expectReplay }) {
   const id = r.identifies[0]?.body.identifier;
   check(name, r.identifies.length === 1 && /^anon_[0-9a-f-]{36}$/.test(id ?? ''), `identified once as ${id}`);
   check(name, r.assignment?.source === 'flagsmith' && r.assignment.variant === variant, `assignment ${JSON.stringify(r.assignment)}`);
-  const exposure = r.events.find((e) => e.event === '$flag_exposure' && e.feature_name === 'miss_feedback');
+  const exposures = (flag) => r.events.filter((e) => e.event === '$flag_exposure' && e.feature_name === flag);
+  const [exposure] = exposures('miss_feedback');
   check(name, exposure?.value === variant && exposure.identifier === id, `exposure recorded for ${variant}`);
-  check(name, r.events.some((e) => e.event === '$flag_exposure' && e.feature_name === 'aa_sanity_check'), 'A/A exposure recorded');
+  check(name, exposures('miss_feedback').length === 1, `one miss_feedback exposure across ${r.misses} miss(es) (sent ${exposures('miss_feedback').length})`);
+  check(name, exposures('aa_sanity_check').length === 1, 'A/A exposure recorded once');
   const conversions = r.events.filter((e) => !e.event.startsWith('$'));
   check(name, conversions.length > 0 && conversions.every((e) => e.identifier === id), 'every conversion uses the same identity');
   check(name, conversions.every((e) => e.timestamp >= exposure.timestamp), 'every conversion is after the exposure');
