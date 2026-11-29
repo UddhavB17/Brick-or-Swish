@@ -3,6 +3,8 @@
 **A one-button neon basketball game that is also a real A/B test.** Five free throws, one button, and a Flagsmith
 experiment on the moment that decides whether a player comes back: the miss.
 
+**Play live:** [brick-or-swish.vercel.app](https://brick-or-swish.vercel.app) · **Review Room:** [/umpire](https://brick-or-swish.vercel.app/umpire)
+
 Built for the WeMakeDevs × Flagsmith **Toggle Wars** hackathon: Track 01 (Flagsmith Experimentation) with the game,
 and Tracks 02 and 04 with [Third Umpire](#tracks-02-and-04-third-umpire), an agent and Agent Skill that reviews the
 result before anyone ships it.
@@ -154,7 +156,10 @@ Or from the CLI: `npx vercel` to link, `npx vercel env add VITE_FLAGSMITH_ENVIRO
 
 ```
 src/
-  main.ts              wires game, UI, telemetry and the experiment client
+  main.ts              router: /umpire → Review Room, otherwise the game
+  play.ts              wires game, UI, telemetry and the experiment client
+  nav.ts               Play | Third Umpire nav pill (plain links)
+  umpire/              Review Room UI (scenarios, gate, paste JSON)
   config.ts            env vars and URL switches (?force=, ?debug)
   flagsmith/           everything Flagsmith: identity, client, flags/events, telemetry
   game/                world projection, shot planner, net, particles, renderer, game loop
@@ -162,10 +167,26 @@ src/
   ui/                  HUD, miss feedback variants, results, share card, X-ray panel
 scripts/
   simulate-traffic.mjs SIMULATED traffic (Node SDK)
-  e2e/                 Flagsmith wiring check and screenshot capture (Chrome)
+  e2e/                 Flagsmith wiring, Review Room checks, screenshot capture (Chrome)
 umpire/                Third Umpire: Python CLI over the Flagsmith CLI, fixtures, tests
 skills/third-umpire/   the same workflow as an Agent Skill
 ```
+
+## Flagsmith Experiment Results (400 simulated demo players)
+
+Experiment **#3024** (`Near-miss feedback vs plain miss`) in the Development environment, fed by
+`scripts/simulate-traffic.mjs`. All 400 identities are `sim_<uuid>` with trait `simulated=true` — simulated demo
+traffic, labelled as such, not evidence about real players. Exposed: **control 201 / near_miss 199** (0 excluded,
+clean 50/50).
+
+| Role | Event | control | near_miss | Relative | Chance to win |
+| --- | --- | --- | --- | --- | --- |
+| Primary | `second_round_started` | 29.9% (60/201) | 45.7% (91/199) | **+53.2%** · 95% CI [+13.2%, +93.2%] | 99.5% |
+| Guardrail | `quit_within_10s` | 23.9% (48/201) | 13.1% (26/199) | **−45.3%** · 95% CI [−69.2%, −21.4%] | 99.99% |
+| Informational | `shots_taken` | 7.3 / player | 9.6 / player | **+32.0%** | 99.96% |
+
+Flagsmith's Bayesian engine would call this a win. Third Umpire still said **DON'T SHIP** under Rule 5 — see
+[Verified live on Flagsmith Cloud](#verified-live-on-flagsmith-cloud).
 
 ## Tracks 02 and 04: Third Umpire
 
@@ -173,15 +194,37 @@ A 99% chance to win is not a reason to ship. It can come from a broken split, fr
 someone editing the rollout mid-test. **Third Umpire** reviews a Flagsmith experiment before anyone ships the winner:
 it reads everything through the Flagsmith CLI, runs deterministic checks against the pre-registration in
 [HYPOTHESIS.md](HYPOTHESIS.md), and calls **SHIP**, **DON'T SHIP** or **KEEP RUNNING**. The only write it can make
-(ending the experiment with the winner at 100%) waits for a human to approve the exact change.
+(ending the experiment with the winner at 100%, or closing on control with `--close-control`) waits for a human to
+approve the exact change.
 
 - **Track 02 (agent):** [`umpire/`](umpire/), a Python CLI on top of the official Flagsmith CLI.
 - **Track 04 (Agent Skill):** [`skills/third-umpire/`](skills/third-umpire/SKILL.md), the same workflow as an
-  [agentskills.io](https://agentskills.io/specification) skill for coding agents.
+  [agentskills.io](https://agentskills.io/specification) skill for coding agents. Other repos start from
+  [`HYPOTHESIS.template.md`](skills/third-umpire/references/HYPOTHESIS.template.md).
+- **Review Room UI:** [`/umpire`](https://brick-or-swish.vercel.app/umpire) walks three interactive scenarios (live
+  #3024 refused under Rule 5, a planted 99.8% DON'T SHIP, and a healthy SHIP with the human gate) and accepts pasted
+  `third-umpire review --json` output.
 
-| Planted bad result: refused | Healthy result: approved, rolled out through the Flagsmith CLI |
-| --- | --- |
-| <img src="docs/screenshots/umpire-refused.png" alt="Third Umpire refusing a 99.8% result: SRM, users in both variants, four post-launch edits, peeking and a novelty effect" width="420"> | <img src="docs/screenshots/umpire-approved.png" alt="Third Umpire approving the healthy result: every check passes, the human approval panel shows the exact Flagsmith CLI command, then Applied" width="420"> |
+| Review Room · live #3024 | Planted bad result | Healthy result + gate |
+| --- | --- | --- |
+| <img src="docs/screenshots/umpire-room-desktop.png" alt="Review Room: live experiment #3024 refused under Rule 5 despite 99.5% chance to win" width="420"> | <img src="docs/screenshots/umpire-refused.png" alt="Third Umpire refusing a 99.8% result: SRM, users in both variants, four post-launch edits, peeking and a novelty effect" width="420"> | <img src="docs/screenshots/umpire-approved.png" alt="Third Umpire approving the healthy result: every check passes, the human approval panel shows the exact Flagsmith CLI command, then Applied" width="420"> |
+
+### Verified live on Flagsmith Cloud
+
+Third Umpire has been verified live against Flagsmith Cloud Experiment **#3024** (`Near-miss feedback vs plain miss`
+in Development) with `flagsmith` CLI **v2.0.0** and an organisation **Master API Key**
+(`Organisation Settings → API Keys`; legacy personal user authtokens return 401). Command:
+
+```bash
+third-umpire review --dry-run -e <Development key>
+```
+
+Every live endpoint answered on the first try, including the project audit log the edits check reads. Validity was
+6/6 PASS (pre-registration, SRM p = 0.920, exposures in every arm, 0 dual-exposed, conversion tracking, no post-launch
+edits). Readiness failed Rule 5: smallest arm 199 of 375, 0.0 of 24 hours, hard stop already passed. Decision: credible
+interval PASS (+53.2%), guardrail PASS (−45.3%), novelty WARN, stopping rule FAIL. Verdict **DON'T SHIP** —
+*"Refused. The test ran out of time before it had enough data."* The same run is the first scenario in the
+[Review Room](https://brick-or-swish.vercel.app/umpire#live).
 
 ```mermaid
 flowchart LR
@@ -241,6 +284,8 @@ export FLAGSMITH_ENVIRONMENT=<Production client-side key>
 uv run third-umpire list                           # experiments in the environment
 uv run third-umpire review --dry-run               # the one running experiment; show the rollout, send nothing
 uv run third-umpire review                         # same, then ask before rolling out
+uv run third-umpire review --close-control         # DON'T SHIP: end on control behind the same gate
+uv run third-umpire review --json -v               # compact JSON + every check's findings (for /umpire paste)
 ```
 
 Through the real Flagsmith CLI against a local mock of the API (what the recording shows):
@@ -251,9 +296,9 @@ export FLAGSMITH_API_URL=http://127.0.0.1:8765 FLAGSMITH_API_KEY_127_0_0_1_8765=
 uv run third-umpire review -e bos7fYq2LkPz9mWcR4tXvH
 ```
 
-Each review also writes a markdown report to `umpire-reports/`. Exit codes: 0 ship (applied or dry run), 2 don't ship,
-3 keep running, 4 ship awaiting approval, 1 error. `uv run --extra test pytest` runs the 114 tests: every check has
-passing and failing cases, and one suite drives the real Flagsmith CLI against the mock API.
+Each review also writes a markdown report to `umpire-reports/`. Exit codes: 0 ship/applied (or close-control applied),
+2 don't ship, 3 keep running, 4 awaiting approval, 1 error. `uv run --extra test pytest` runs the 128 tests: every
+check has passing and failing cases, and one suite drives the real Flagsmith CLI against the mock API.
 
 ### As an Agent Skill
 
@@ -271,4 +316,5 @@ this, and `--token-log FILE` records the count for any run, including a live one
 
 ## AI tools used
 
-_To be filled in by the author._
+Cursor (Claude Opus 5.5) and Grok Bot used for coding, testing, and iteration. Experiment design, hypothesis,
+verification, and submission owned by the author.
