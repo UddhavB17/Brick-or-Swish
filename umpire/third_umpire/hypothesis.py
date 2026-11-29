@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 _TZ = {"IST": timezone(timedelta(hours=5, minutes=30)), "UTC": timezone.utc, "GMT": timezone.utc}
+_PLACEHOLDER = re.compile(r"`<[a-z][a-z0-9_]*>`|\bYYYY-MM-DD\b")
 
 
 class HypothesisError(ValueError):
@@ -38,6 +39,7 @@ class PreRegistration:
 
 
 def _clean(text: str) -> str:
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     return text.replace("**", "").replace("\u2009", " ").replace("\u00a0", " ")
 
 
@@ -49,6 +51,9 @@ def _section(text: str, heading: str) -> str:
 def parse(text: str, path: str = "HYPOTHESIS.md") -> PreRegistration:
     raw = text
     text = _clean(text)
+    placeholders = sorted(set(_PLACEHOLDER.findall(text)))
+    if placeholders:
+        raise HypothesisError(f"{path}: fill in the template placeholders first: {', '.join(placeholders)}")
     rule = _section(text, "Stopping rule")
     if not rule:
         raise HypothesisError(f"{path}: no '## Stopping rule' section")
