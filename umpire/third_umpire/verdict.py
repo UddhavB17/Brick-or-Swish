@@ -6,10 +6,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .checks import DECISION, FAIL, READINESS, VALIDITY, WARN, Check, Context
+from .model import CONTROL
 
 SHIP = "SHIP"
 DONT_SHIP = "DON'T SHIP"
 KEEP_RUNNING = "KEEP RUNNING"
+
+
+ROLLOUT_VARIANT = "variant"
+ROLLOUT_CONTROL = "control"
 
 
 @dataclass
@@ -22,18 +27,28 @@ class RolloutPlan:
     experiment_name: str
     feature_name: str
     variant_key: str
-    variant_option_id: int
+    variant_option_id: int | None
     path: str
     body: dict[str, Any]
     before: str
     after: str
+    decision: str = ROLLOUT_VARIANT
 
     @property
     def confirm_phrase(self) -> str:
+        if self.decision == ROLLOUT_CONTROL:
+            return f"keep control for {self.feature_name} in {self.environment_name}"
         return f"ship {self.variant_key} to 100% in {self.environment_name}"
+
+    @property
+    def change(self) -> str:
+        if self.decision == ROLLOUT_CONTROL:
+            return f"End experiment {self.experiment_id} and keep serving control"
+        return f"End experiment {self.experiment_id} and serve {self.variant_key} to 100%"
 
     def as_dict(self) -> dict[str, Any]:
         return {
+            "decision": self.decision,
             "environment": self.environment_name,
             "production": self.production,
             "flag": self.feature_name,
@@ -131,13 +146,18 @@ def _chance(ctx: Context) -> str:
     return f"{inf.chance_to_win:.1%}" if inf else "reported"
 
 
+def _before(ctx: Context) -> str:
+    exp = ctx.snap.experiment
+    split = ", ".join(f"{k} {v * 100:g}%" for k, v in (ctx.shares or {}).items())
+    enrolled = f"{exp.rollout_percentage:g}%" if exp.rollout_percentage is not None else "?"
+    return f"experiment '{exp.name}' {exp.status}; {enrolled} of identities split {split}"
+
+
 def build_plan(ctx: Context) -> RolloutPlan | None:
     exp, env = ctx.snap.experiment, ctx.snap.environment
     option = exp.option_by_key(ctx.treatment) if ctx.treatment else None
     if option is None:
         return None
-    split = ", ".join(f"{k} {v * 100:g}%" for k, v in (ctx.shares or {}).items())
-    enrolled = f"{exp.rollout_percentage:g}%" if exp.rollout_percentage is not None else "?"
     return RolloutPlan(
         environment_name=env.name,
         environment_id=env.id,
@@ -149,8 +169,37 @@ def build_plan(ctx: Context) -> RolloutPlan | None:
         variant_key=option.key or str(option.id),
         variant_option_id=option.id,
         path=f"api/v1/environments/{env.api_key}/experiments/{exp.id}/complete/",
-        body={"rollout_decision": "variant", "rollout_variant": option.id},
-        before=f"experiment '{exp.name}' {exp.status}; {enrolled} of identities split {split}",
+        body={"rollout_decision": ROLLOUT_VARIANT, "rollout_variant": option.id},
+        before=_before(ctx),
         after=(f"experiment completed; '{exp.feature_name}' serves '{option.key}' to 100% of {env.name} "
                "(environment default), experiment rollout removed"),
     )
+
+
+def control_plan(verdict: Verdict, ctx: Context) -> tuple[RolloutPlan | None, str | None]:
+    """The plan to end a refused experiment on control, or why the umpire won't offer one."""
+    exp, env = ctx.snap.experiment, ctx.snap.environment
+    if exp.status not in ("running", "paused"):
+        return None, f"Experiment {exp.id} is '{exp.status}', so there is nothing to close."
+    if verdict.call == SHIP:
+        return None, ("The verdict is SHIP: closing on control would discard a pre-registered win. "
+                      "Review it without --close-control.")
+    if verdict.call == KEEP_RUNNING:
+        return None, "The verdict is KEEP RUNNING: the pre-registered rule wants more data before the experiment ends."
+    return RolloutPlan(
+        environment_name=env.name,
+        environment_id=env.id,
+        environment_key=env.api_key,
+        production=env.looks_like_production,
+        experiment_id=exp.id,
+        experiment_name=exp.name,
+        feature_name=exp.feature_name,
+        variant_key=CONTROL,
+        variant_option_id=None,
+        path=f"api/v1/environments/{env.api_key}/experiments/{exp.id}/complete/",
+        body={"rollout_decision": ROLLOUT_CONTROL},
+        before=_before(ctx),
+        after=(f"experiment completed; '{exp.feature_name}' keeps serving its control value to 100% of {env.name} "
+               "(environment default), experiment rollout removed"),
+        decision=ROLLOUT_CONTROL,
+    ), None

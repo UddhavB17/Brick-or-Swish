@@ -1,7 +1,8 @@
 """third-umpire: review a Flagsmith experiment before anyone ships the winner.
 
 Exit codes: 0 ship (applied, simulated, dry run or review only), 2 don't ship,
-3 keep running, 4 ship but not approved, 1 error.
+3 keep running, 4 ship but not approved, 1 error. With --close-control after a
+DON'T SHIP verdict, 0 and 4 refer to closing the experiment on control instead.
 """
 
 from __future__ import annotations
@@ -38,6 +39,8 @@ def _parser() -> argparse.ArgumentParser:
     review.add_argument("--dry-run", action="store_true", help="show the rollout that would happen; send nothing")
     review.add_argument("--approve", metavar="PHRASE", help="non-interactive approval: the exact phrase a human typed")
     review.add_argument("--no-gate", action="store_true", help="review only; never offer the rollout")
+    review.add_argument("--close-control", action="store_true",
+                        help="after a DON'T SHIP verdict, offer to end the experiment on control (same approval gate)")
     review.add_argument("--explain", choices=["auto", "template", "off"], default="auto",
                         help="plain-English explanation: LLM if a key is set (auto), template, or none")
     review.add_argument("--report-dir", default="umpire-reports", help="where the markdown report goes")
@@ -97,6 +100,8 @@ def _command_line(args: argparse.Namespace, env_key: str | None, experiment_id: 
             parts += ["--api-url", args.api_url]
     if args.hypothesis:
         parts += ["--hypothesis", args.hypothesis]
+    if args.close_control:
+        parts.append("--close-control")
     return " ".join(shlex.quote(p) for p in parts)
 
 
@@ -121,8 +126,8 @@ def cmd_review(args: argparse.Namespace) -> int:
 
     if not args.json:
         report.render_terminal(console, ctx, results, call, explanation, verbose=args.verbose)
-    outcome = None if args.no_gate else gate.run(call, ctx, backend, console, dry_run=args.dry_run,
-                                                 approve=args.approve, show=not args.json)
+    outcome = None if args.no_gate else gate.run(call, ctx, backend, console, close_control=args.close_control,
+                                                 dry_run=args.dry_run, approve=args.approve, show=not args.json)
 
     path = None
     if not args.no_report:

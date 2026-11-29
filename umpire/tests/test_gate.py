@@ -147,6 +147,51 @@ def test_fixture_mode_records_but_never_sends(healthy):
     assert experiment(review.backend.data)["status"] == "running"
 
 
+def test_close_control_needs_the_same_approval_and_applies_control(bad):
+    review = run_review(bad)
+    backend = LiveBackend(bad)
+    waiting = gate.run(review.verdict, review.ctx, backend, quiet(), close_control=True, interactive=False)
+    assert waiting["outcome"] == gate.AWAITING
+    assert waiting["confirm_phrase"] == "keep control for miss_feedback in Production"
+    assert waiting["body"] == {"rollout_decision": "control"} and backend.writes == []
+    wrong = gate.run(review.verdict, review.ctx, backend, quiet(), close_control=True,
+                     approve="ship near_miss to 100% in Production", interactive=False)
+    assert wrong["outcome"] == gate.DECLINED and backend.writes == []
+    applied = gate.run(review.verdict, review.ctx, backend, quiet(), close_control=True, interactive=True,
+                       ask=answers("y", "Production"))
+    assert applied["outcome"] == gate.APPLIED and applied["status_after"] == "completed"
+    assert backend.writes == [("api/v1/environments/bos7fYq2LkPz9mWcR4tXvH/experiments/412/complete/",
+                               {"rollout_decision": "control"})]
+    assert review.verdict.plan.decision == "control"
+
+
+def test_close_control_dry_run_sends_nothing(bad):
+    review = run_review(bad)
+    backend = LiveBackend(bad)
+    result = gate.run(review.verdict, review.ctx, backend, quiet(), close_control=True, dry_run=True)
+    assert result["outcome"] == gate.DRY_RUN and backend.writes == []
+    assert gate.cli_command(backend, review.verdict.plan) == (
+        "echo '{\"rollout_decision\":\"control\"}' | flagsmith api "
+        "api/v1/environments/bos7fYq2LkPz9mWcR4tXvH/experiments/412/complete/ -X POST --input -")
+
+
+def test_close_control_is_refused_for_ship_and_keep_running(healthy, early):
+    for data in (healthy, early):
+        review = run_review(data)
+        backend = LiveBackend(data)
+        ask = answers()
+        result = gate.run(review.verdict, review.ctx, backend, quiet(), close_control=True, interactive=True, ask=ask)
+        assert result["outcome"] == gate.REFUSED and review.verdict.call in result["detail"]
+        assert ask.prompts == [] and backend.writes == []
+
+
+def test_close_control_is_refused_once_the_experiment_has_ended(bad):
+    experiment(bad).update(status="completed", ended_at="2026-11-27T10:00:00.000Z", rollout_decision="control")
+    review = run_review(bad)
+    result = gate.run(review.verdict, review.ctx, LiveBackend(bad), quiet(), close_control=True, interactive=False)
+    assert result["outcome"] == gate.REFUSED and "nothing to close" in result["detail"]
+
+
 def test_cli_command_is_the_documented_flagsmith_call(healthy):
     review = run_review(healthy)
     command = gate.cli_command(review.backend, review.verdict.plan)

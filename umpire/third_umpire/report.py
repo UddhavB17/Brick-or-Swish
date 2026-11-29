@@ -16,7 +16,7 @@ from rich.text import Text
 
 from .checks import DECISION, FAIL, PASS, READINESS, VALIDITY, WARN, Check, Context, pct, when
 from .explain import Explanation
-from .verdict import DONT_SHIP, KEEP_RUNNING, SHIP, Verdict
+from .verdict import DONT_SHIP, KEEP_RUNNING, SHIP, RolloutPlan, Verdict
 
 BADGE = {PASS: "bold black on green3", WARN: "bold black on gold1", FAIL: "bold white on red3"}
 CALL_STYLE = {SHIP: "green3", DONT_SHIP: "red3", KEEP_RUNNING: "gold1"}
@@ -90,17 +90,14 @@ def render_terminal(console: Console, ctx: Context, checks: list[Check], verdict
         console.print(Padding(Text(explanation.text), (0, 2, 1, 2)))
 
 
-def render_plan(console: Console, verdict: Verdict, command: str) -> None:
-    plan = verdict.plan
-    assert plan is not None
+def render_plan(console: Console, plan: RolloutPlan, command: str) -> None:
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="bold grey70", no_wrap=True)
     grid.add_column()
     env = Text(f"{plan.environment_name} (id {plan.environment_id})")
     if plan.production:
         env.append("  PRODUCTION", style="bold white on red3")
-    grid.add_row("Change", Text(f"End experiment {plan.experiment_id} and serve {plan.variant_key} to 100%",
-                                style="bold"))
+    grid.add_row("Change", Text(plan.change, style="bold"))
     grid.add_row("Flag", plan.feature_name)
     grid.add_row("Environment", env)
     grid.add_row("Before", plan.before)
@@ -149,7 +146,8 @@ def render_markdown(ctx: Context, checks: list[Check], verdict: Verdict, explana
         lines += [f"### {c.status} · {c.title}", ""] + [f"- {_md_escape(e)}" for e in c.evidence] + [""]
     if verdict.plan:
         p = verdict.plan
-        lines += ["## Rollout plan", "", f"- Environment: **{p.environment_name}** (id {p.environment_id})",
+        lines += ["## Rollout plan", "", f"- Change: {p.change}",
+                  f"- Environment: **{p.environment_name}** (id {p.environment_id})",
                   f"- Flag: `{p.feature_name}`", f"- Before: {p.before}", f"- After: {p.after}",
                   f"- Request: `POST {p.path}` with `{json.dumps(p.body)}`", ""]
     if gate:
