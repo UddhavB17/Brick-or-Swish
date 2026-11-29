@@ -46,7 +46,8 @@ def _parser() -> argparse.ArgumentParser:
     review.add_argument("--report-dir", default="umpire-reports", help="where the markdown report goes")
     review.add_argument("--no-report", action="store_true", help="don't write the markdown report")
     review.add_argument("--json", action="store_true", help="print a compact JSON summary (for agents)")
-    review.add_argument("--verbose", "-v", action="store_true", help="show evidence for passing checks too")
+    review.add_argument("--verbose", "-v", action="store_true",
+                        help="show evidence for passing checks too; with --json, add every check's findings")
     review.add_argument("--token-log", metavar="FILE", help="write a token count of everything read to FILE")
     review.add_argument("--svg", metavar="FILE", help="also save the terminal report as an SVG image")
 
@@ -138,7 +139,7 @@ def cmd_review(args: argparse.Namespace) -> int:
             console.print(f"[grey50]Report saved to {path}[/]")
 
     if args.json:
-        text = json.dumps(report.summary_json(ctx, results, call, explanation, outcome, path),
+        text = json.dumps(report.summary_json(ctx, results, call, explanation, outcome, path, details=args.verbose),
                           separators=(",", ":"), ensure_ascii=False)
         print(text)
     else:

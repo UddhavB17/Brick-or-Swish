@@ -172,7 +172,7 @@ def write_markdown(directory: str | Path, ctx: Context, content: str) -> Path:
 
 
 def summary_json(ctx: Context, checks: list[Check], verdict: Verdict, explanation: Explanation | None,
-                 gate: dict[str, Any] | None, report_path: Path | None) -> dict[str, Any]:
+                 gate: dict[str, Any] | None, report_path: Path | None, details: bool = False) -> dict[str, Any]:
     out: dict[str, Any] = {
         "verdict": verdict.call,
         "headline": verdict.headline,
@@ -182,6 +182,8 @@ def summary_json(ctx: Context, checks: list[Check], verdict: Verdict, explanatio
         "reasons": verdict.reasons,
         "checks": {c.id: c.status for c in checks},
     }
+    if details:
+        out["details"] = [c.as_dict() for c in checks]
     if verdict.warnings:
         out["warnings"] = verdict.warnings
     if verdict.plan:

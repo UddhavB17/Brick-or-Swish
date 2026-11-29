@@ -64,6 +64,13 @@ def test_close_control_terminal_shows_the_control_plan(capsys):
     assert "HUMAN APPROVAL REQUIRED" in out and "keep serving control" in out and "Dry run" in out
 
 
+def test_json_verbose_adds_every_check(capsys):
+    code, out, _ = run(capsys, "review", "--fixture", "healthy", "--json", "--no-report", "--no-gate", "-v")
+    data = json.loads(out)
+    assert code == 0 and len(data["details"]) == len(data["checks"]) == 11
+    assert {"id", "status", "kind", "title", "summary", "evidence"} <= set(data["details"][0])
+
+
 def test_keep_running_exits_3(capsys):
     code, out, _ = run(capsys, "review", "--fixture", "keep-running", "--json", "--no-report")
     assert code == 3
