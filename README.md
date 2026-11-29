@@ -5,9 +5,7 @@ experiment on the moment that decides whether a player comes back: the miss.
 
 **Play live:** [brick-or-swish.vercel.app](https://brick-or-swish.vercel.app) · **Review Room:** [/umpire](https://brick-or-swish.vercel.app/umpire)
 
-Built for the WeMakeDevs × Flagsmith **Toggle Wars** hackathon: Track 01 (Flagsmith Experimentation) with the game,
-and Tracks 02 and 04 with [Third Umpire](#tracks-02-and-04-third-umpire), an agent and Agent Skill that reviews the
-result before anyone ships it.
+it.
 
 <p align="center">
   <img src="docs/screenshots/gameplay.gif" alt="Gameplay: hold, release in the green, swish, then a near-miss screen with timing error and ghost ball" width="270">
