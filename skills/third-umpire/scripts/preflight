@@ -23,8 +23,11 @@ fi
 if [ "$blocked" = 0 ]; then
   if flagsmith auth status --no-input >/dev/null 2>&1; then
     say ok "flagsmith authenticated${FLAGSMITH_API_URL:+ against $FLAGSMITH_API_URL}"
+  elif [ -n "${FLAGSMITH_API_KEY:-}" ]; then
+    say BLOCKER "FLAGSMITH_API_KEY was rejected: it must be a Master API Key (Organisation Settings > API Keys), not a personal user token; or run 'flagsmith login'"
+    blocked=1
   else
-    say BLOCKER "flagsmith not authenticated: run 'flagsmith login', or set FLAGSMITH_API_KEY to a Master API key"
+    say BLOCKER "flagsmith not authenticated: run 'flagsmith login', or set FLAGSMITH_API_KEY to a Master API Key"
     blocked=1
   fi
 fi

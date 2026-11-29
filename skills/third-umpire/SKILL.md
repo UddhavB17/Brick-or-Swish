@@ -23,12 +23,14 @@ The umpire reads the experiment through the Flagsmith CLI, runs every check in c
 | --- | --- | --- |
 | Environment key | Yes | Client-side key of the environment running the experiment: `-e <key>` or `FLAGSMITH_ENVIRONMENT` |
 | Experiment id | If more than one is running | `--experiment <id>`. `scripts/umpire list -e <key>` shows them |
-| Pre-registration | Yes | HYPOTHESIS.md in or above the working directory, or `--hypothesis <path>` |
-| Credentials | Yes | `flagsmith login`, or `FLAGSMITH_API_KEY` set to a Master API key |
+| Pre-registration | Yes | HYPOTHESIS.md in or above the working directory, or `--hypothesis <path>`. No file yet? Copy [references/HYPOTHESIS.template.md](references/HYPOTHESIS.template.md) and fill in its placeholders |
+| Credentials | Yes | `flagsmith login`, or `FLAGSMITH_API_KEY` set to an organisation **Master API Key** |
+
+**Credentials warning.** Flagsmith CLI v2 only accepts `flagsmith login` or a **Master API Key** (Organisation Settings → API Keys). A legacy personal user auth token (Account Settings → Keys) looks similar, but `flagsmith api` rejects it with 401 on every call.
 
 ## Workflow
 
-1. `scripts/preflight`. Fix any `BLOCKER` line before a live review (`note` lines are fine).
+1. `scripts/preflight`. Fix any `BLOCKER` line before a live review (`note` lines are fine). If the repo has no HYPOTHESIS.md, help the human fill in the template before the experiment launches; one written after launch is refused.
 2. `scripts/umpire review -e <key> --json`. Read stdout only, one JSON line. Don't fetch experiment data yourself.
 3. Act on the exit code:
 
@@ -38,9 +40,10 @@ The umpire reads the experiment through the Flagsmith CLI, runs every check in c
 | 3 | KEEP RUNNING | Give `headline`, `reasons` and when to look again (from `explanation`). Stop. |
 | 4 | SHIP, not applied yet (`approval.outcome` is `awaiting-approval`, `declined` or `stale`) | Show `plan` (environment, flag, before, after, request) and ask the human to type `approval.confirm_phrase`. |
 | 0 | SHIP, done (`applied`, `simulated` for fixtures, or `dry-run`) | Report the outcome; `applied` includes `status_after`. |
-| 1 | Error | Show stderr. 401: run `flagsmith login`. 404: wrong environment key or experiment id. |
+| 1 | Error | Show stderr. 401: run `flagsmith login`, or use a Master API Key (not a personal token). 404: wrong environment key or experiment id. |
 
 4. Only after the human types the phrase, run the same review with `--approve "<their phrase>"`. The umpire re-runs every check and re-reads the experiment before it writes. If anything moved, the outcome is `stale`: show the new plan and ask again.
+5. To end a refused (DON'T SHIP) experiment, only if the human asks: run the review again with `--close-control`. It plans `{"rollout_decision":"control"}` (`plan.decision` is `control`) behind the same gate: exit 4 with `approval.confirm_phrase` `keep control for <flag> in <Env>`, then step 4. Exit 0 then means the experiment was closed on control. The umpire won't close a SHIP or KEEP RUNNING experiment this way.
 
 ## Outputs
 
@@ -52,7 +55,7 @@ Trimmed `--json` line (real output has more fields):
  "claim":"near_miss vs control on second_round_started: +34.2% lift, 99.9% chance to beat control",
  "reasons":["Rule 2: ship near_miss (99.9% chance to beat control, guardrail not credibly worse)."],
  "checks":{"srm":"PASS","dual_exposure":"PASS","audit":"PASS","sample_size":"PASS"},
- "plan":{"environment":"Production","production":true,"flag":"miss_feedback","variant":"near_miss",
+ "plan":{"decision":"variant","environment":"Production","production":true,"flag":"miss_feedback","variant":"near_miss",
          "request":"POST api/v1/environments/<key>/experiments/412/complete/",
          "body":{"rollout_decision":"variant","rollout_variant":77815},"before":"...","after":"..."},
  "approval":{"outcome":"awaiting-approval","confirm_phrase":"ship near_miss to 100% in Production"},
@@ -65,7 +68,7 @@ Trimmed `--json` line (real output has more fields):
 
 - **Do NOT** overrule, soften or re-derive the verdict from the numbers.
 - **Do NOT** pass `--approve` with a phrase the human didn't type in this conversation, word for word. "Yes", "go ahead" or "ship it" are not approval. The JSON carries the phrase so you can show it, not so you can use it.
-- **Do NOT** write to Flagsmith yourself (`flagsmith api ... -X POST/PUT/PATCH/DELETE`, flag or experiment edits). The umpire's gated `complete/` call is the only write.
+- **Do NOT** write to Flagsmith yourself (`flagsmith api ... -X POST/PUT/PATCH/DELETE`, flag or experiment edits). The umpire's gated `complete/` call (winner after SHIP, control with `--close-control`) is the only write.
 - **Do NOT** put API keys on the command line.
 - If unsure, use `--dry-run`: it prints the exact request and sends nothing.
 
@@ -78,12 +81,14 @@ scripts/umpire fixtures                                  # list them
 scripts/umpire review --fixture bad-peeking --json       # exit 2: refused despite a 99.8% chance to win
 scripts/umpire review --fixture healthy --json           # exit 4: awaiting approval
 scripts/umpire review --fixture healthy --json --approve "ship near_miss to 100% in Production"
+scripts/umpire review --fixture bad-peeking --json --close-control   # exit 4: closing on control awaits approval
 ```
 
 Without `--json` the umpire prints its full report for a human watching the terminal.
 
 ## Related files
 
+- [references/HYPOTHESIS.template.md](references/HYPOTHESIS.template.md): the pre-registration to copy into another repo. Its header comment lists the lines the umpire reads.
 - [references/CHECKS.md](references/CHECKS.md): what each check tests, its thresholds, and how the verdict is chosen.
 - [references/FLAGSMITH-API.md](references/FLAGSMITH-API.md): the CLI commands, endpoints and `--jq` projections used, auth, and Flagsmith quirks.
 - [references/TOKENS.md](references/TOKENS.md): measured token cost of a demo run. `scripts/measure-tokens` re-measures it, and `--token-log FILE` records any run.
