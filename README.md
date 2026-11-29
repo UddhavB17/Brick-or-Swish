@@ -5,7 +5,7 @@ experiment on the moment that decides whether a player comes back: the miss.
 
 **Play live:** [brick-or-swish.vercel.app](https://brick-or-swish.vercel.app) · **Review Room:** [/umpire](https://brick-or-swish.vercel.app/umpire)
 
-it.
+
 
 <p align="center">
   <img src="docs/screenshots/gameplay.gif" alt="Gameplay: hold, release in the green, swish, then a near-miss screen with timing error and ghost ball" width="270">
@@ -186,22 +186,6 @@ clean 50/50).
 Flagsmith's Bayesian engine would call this a win. Third Umpire still said **DON'T SHIP** under Rule 5 — see
 [Verified live on Flagsmith Cloud](#verified-live-on-flagsmith-cloud).
 
-## Tracks 02 and 04: Third Umpire
-
-A 99% chance to win is not a reason to ship. It can come from a broken split, from peeking after nine hours, or from
-someone editing the rollout mid-test. **Third Umpire** reviews a Flagsmith experiment before anyone ships the winner:
-it reads everything through the Flagsmith CLI, runs deterministic checks against the pre-registration in
-[HYPOTHESIS.md](HYPOTHESIS.md), and calls **SHIP**, **DON'T SHIP** or **KEEP RUNNING**. The only write it can make
-(ending the experiment with the winner at 100%, or closing on control with `--close-control`) waits for a human to
-approve the exact change.
-
-- **Track 02 (agent):** [`umpire/`](umpire/), a Python CLI on top of the official Flagsmith CLI.
-- **Track 04 (Agent Skill):** [`skills/third-umpire/`](skills/third-umpire/SKILL.md), the same workflow as an
-  [agentskills.io](https://agentskills.io/specification) skill for coding agents. Other repos start from
-  [`HYPOTHESIS.template.md`](skills/third-umpire/references/HYPOTHESIS.template.md).
-- **Review Room UI:** [`/umpire`](https://brick-or-swish.vercel.app/umpire) walks three interactive scenarios (live
-  #3024 refused under Rule 5, a planted 99.8% DON'T SHIP, and a healthy SHIP with the human gate) and accepts pasted
-  `third-umpire review --json` output.
 
 | Review Room · live #3024 | Planted bad result | Healthy result + gate |
 | --- | --- | --- |
